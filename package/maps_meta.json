@@ -1,0 +1,22 @@
+{
+ "file": "maps16.npy",
+ "n": 8722,
+ "dtype": "[('scale', '<f4'), ('fe', '<f2', (2, 102, 102)), ('nobs', '<u2', (102, 102)), ('seg', '|u1', (102, 102))]",
+ "record_bytes": 72832,
+ "fields": {
+  "scale": "float32: flux = fe[0] * scale, flux_error = fe[1] * scale (power of 2, keeps |values| < 30000 for float16)",
+  "fe": "float16 (2, 102, 102): flux_map / scale, flux_error_map / scale",
+  "nobs": "uint16 n_obs_map",
+  "seg": "uint8 segregation_mask"
+ },
+ "units": {
+  "flux_map": "e-/s",
+  "flux_error_map": "e-/s"
+ },
+ "axes": "array[y][x]; x increasing = dRA cos(Dec) increasing = east; y increasing = north",
+ "pixel_arcsec": 0.03,
+ "offset_arcsec": "(index - 50.5) * 0.03",
+ "draw_east_left": "reverse the x axis (x index 101 on the left)",
+ "invalid": "flux_error <= 0 or NaN: not observed",
+ "snr": "flux / flux_error"
+}
