@@ -1,0 +1,12 @@
+{
+ "kdf": "PBKDF2-SHA256",
+ "iter": 600000,
+ "salt": "NuJj4ta9U+mOiEk7ANdHpA==",
+ "cipher": "AES-256-GCM, 12-byte IV prefix, gzip inside",
+ "check": "+XLYWAtdK5LllzVm6mQ/ajzumKwp9hGWFhAjpGL/p5WVwFC3gEbaYIUYVXmj+3krfr8l2sjaBVSduNo=",
+ "files": [
+  "manifest.csv",
+  "sed.json",
+  "external_images.csv"
+ ]
+}

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<title>Gaia DR4 residual images: visual classification</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="static/style.css?v=6b2692053f">
+</head>
+<body>
+<header>
+  <div class="row">
+    <b class="brand">Gaia DR4 residual images</b>
+    <nav>
+      <button data-view="classify" class="tab on">Classify</button>
+      <button data-view="table" class="tab">My label</button>
+      <button data-view="target" class="tab">Target</button>
+      <button data-view="agree" class="tab">Agreement</button>
+    </nav>
+    <div class="progress"><div id="progbar"></div><span id="progtxt"></span></div>
+    <input id="search" placeholder="source_id or name" size="28">
+    <label class="btn noimgsw" title="off (default): only stars with a Gaia DR4 residual image. On: also the tagged stars without one (Garufi+26, Stapper+26, DR4 exoplanet hosts, Peter Pan); their residual-image panels and statistics stay empty. Applies to the queue, counts, plots and Target. Search finds them either way."><input type="checkbox" id="noimg"> + no residual image (<span id="noimgn"></span>)</label>
+    <span class="sp"></span>
+    <span id="annot" class="muted"></span>
+    <button id="logout">log out</button>
+  </div>
+  <div class="row small">
+    order <select id="order">
+      <option value="npix" selected>N(SNR≥10), descending</option>
+      <option value="random">random (seeded)</option>
+      <option value="unlabelled">unlabelled first</option>
+      <option value="g">G, ascending</option>
+    </select>
+    status <select id="fstatus">
+      <option value="all">all</option><option value="unlabelled">unlabelled</option><option value="labelled">labelled</option>
+    </select>
+    class <select id="fclass"><option value="">any</option></select>
+    <span id="qpos" class="muted"></span>
+    <span class="sp"></span>
+    <span id="savestate" class="muted"></span>
+    <a id="exp_csv" class="btn">labels.csv</a>
+    <a id="exp_jsonl" class="btn">labels.jsonl</a>
+    <label class="btn" title="labels (labels.jsonl or a labels csv); a Target view (target_….json: applies its filter settings); or any csv with a source_id or dr4_source_id column (becomes a temporary tag “my: file name” for this browser tab)">import<input type="file" id="importfile" accept=".csv,.tsv,.txt,.jsonl,.json" hidden></label>
+    <button id="helpbtn">keys</button>
+  </div>
+  <div class="row small"><span class="rowlab" title="keep stars with any selected tag, or with ∩ intersection on, with every selected tag; a tag selected here is cleared in exclude">include</span> <span id="tagchips" class="chips"></span></div>
+  <div class="row small"><span class="rowlab" title="drop stars with any selected tag">exclude</span> <span id="exchips" class="chips"></span></div>
+  <div class="row small"><span class="rowlab" title="click a flag to cycle: any (grey, no cut) → only (blue, keep just those) → none (red, drop them) → any. young star = in the DZSBM young-star sample; contaminant = w_cont set, or a most likely contaminating Gaia source (marked in the residual image); NSS = non_single_star > 0 (a DR4 non-single-star solution, no RUWE)">flags</span> <span id="flagchips" class="chips"></span></div>
+  <div class="row small"><span class="rowlab" title="CMD group (cmd_group, v3, published cuts, first match wins): hot subdwarf = Culpan et al. 2022 parallax branch; white dwarf = Gentile Fusillo et al. 2021, M_G > 6 + 5 (BP−RP); hot luminous = Drimmel et al. 2023 OB stars, T_eff (GSP-Phot) > 10 000 K and M_G < 2 + 1.8 (BP−RP); giant = above the Sagitta giant line M_G < 2.8 (BP−RP) − 2 and log g < 3 (RVS GSP-Spec, else GSP-Phot 3000-5500 K with log g < 3); dwarf/PMS = any other star with ϖ/σ > 5; unknown = no reliable parallax. No extinction correction. Grey = included (default), click = red = excluded; clear includes every group again">type</span> <span id="typechips" class="chips"></span></div>
+  <div class="row small"><span class="rowlab">ranges</span>
+    RA <input id="ramin" class="deg" placeholder="min"> – <input id="ramax" class="deg" placeholder="max"> h
+    · Dec <input id="decmin" class="deg" placeholder="min"> – <input id="decmax" class="deg" placeholder="max">°
+    · distance <input id="distmin" class="deg" placeholder="min"> – <input id="distmax" class="deg" placeholder="max"> pc
+    · <select id="c1p"></select> <input id="c1min" class="deg" placeholder="min"> – <input id="c1max" class="deg" placeholder="max">
+    · <select id="c2p"></select> <input id="c2min" class="deg" placeholder="min"> – <input id="c2max" class="deg" placeholder="max">
+    <button id="rangeclear">clear</button>
+    <span class="muted" title="Empty = no limit. RA in hours, Dec in degrees (DR4 J2017.5); RA min > max wraps through 0 h (e.g. 23 – 1). Distance = 1000 / parallax. A star without a value is dropped once that range has a limit.">ⓘ</span></div>
+</header>
+
+<main id="v-classify" class="view">
+  <section class="top">
+    <div class="startitle"><span id="stitle"></span> <span id="memb"></span></div>
+    <div id="info" class="info"></div>
+  </section>
+
+  <section class="panels">
+    <div class="panel">
+      <div class="pbox"><canvas id="main" width="600" height="540"></canvas></div>
+      <div class="pcap controls">
+        SNR ≥ <select id="snr"><option value="none">none</option><option>-3</option><option>0</option><option>3</option><option>5</option><option selected>10</option><option>15</option></select>
+        stretch <select id="stretch"><option>linear</option><option>asinh</option><option>log</option></select>
+        cmap <select id="cmap"><option>magma_r</option><option>magma</option></select>
+        view <select id="lim"><option value="1.08">±1.08″</option><option value="1.53">±1.53″</option><option value="0.6">±0.6″</option></select>
+        <label><input type="checkbox" id="segout"> mask</label>
+        <label title="most likely contaminating Gaia DR4 source, as in plot_residual.py: cross inside the field, arrow on the edge outside it"><input type="checkbox" id="contmk" checked> contaminant</label><span id="contlink" class="small"></span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="pbox"><canvas id="sed" width="460" height="460"></canvas></div>
+      <div class="pcap small" id="sedcap"></div>
+    </div>
+    <div class="panel">
+      <div class="pbox sky"><div id="aladin"></div></div>
+      <div class="pcap small">
+        <select id="skysurvey"><option value="CDS/P/allWISE/color">AllWISE color</option><option value="CDS/P/SPHEREx/QR2/color" title="SPHEREx QR2 colour HiPS (CDS, from the six QR2 band HiPS D1–D6, 0.75–5 µm; 6.2″ pixels; courtesy NASA/JPL-Caltech)">SPHEREx color</option><option value="CDS/P/2MASS/color">2MASS color</option><option value="CDS/P/PanSTARRS/DR1/color-z-zg-g">Pan-STARRS DR1 color</option><option value="CDS/P/DSS2/color">DSS2 color</option></select>
+        <span class="muted" title="Centred at the AllWISE epoch (2010.5): DR4 position moved with its proper motion">3′ · <span style="color:#c90">✕</span> DR4 J2017.5 · <span style="color:#09c">○</span> at 2010.5</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panels2">
+    <div class="plotcol">
+      <div class="plotrow">
+      <div class="panel">
+        <div class="pbox"><canvas id="small" width="380" height="380"></canvas></div>
+        <div class="pcap small"><select id="panel2"><option value="snr">SNR</option><option value="flux">flux (all observed)</option><option value="nobs">N_obs</option><option value="seg">segregation mask</option></select>
+          <span id="p2info" class="muted"></span></div>
+      </div>
+      <div class="panel">
+        <div class="pbox"><canvas id="scatter" width="460" height="380"></canvas></div>
+        <div class="pcap small">
+          <span class="presets"><button data-p="cmd">CMD</button><button data-p="wise">W1−W2 / W1−W4</button><button data-p="nir">J−H / H−Ks</button><button data-p="fcbf">bar_fill_fraction / flux_concentration</button></span><br>
+          x <select id="px"></select> <label><input type="checkbox" id="plogx"> log</label>
+          y <select id="py"></select> <label><input type="checkbox" id="plogy"> log</label>
+          against <select id="pbg"></select>
+          <div id="pinfo" class="muted"></div>
+        </div>
+      </div>
+      </div>
+      <div id="facts"></div>
+    </div>
+    <div class="formcol">
+    <div id="labelform" class="card">
+      <div class="h">class <span class="muted">(1–5 · q clears)</span></div>
+      <div id="classbtns" class="btns"></div>
+      <div class="h">morphology</div>
+      <div id="tagbox" class="tags"></div>
+      <div id="extmatchbox">
+        <div class="h">external match</div>
+        <div id="extbtns" class="btns"></div>
+      </div>
+      <div class="h">comment</div>
+      <textarea id="comment" rows="2"></textarea>
+    </div>
+      <div id="evidence"></div>
+    </div>
+  </section>
+
+
+</main>
+
+<main id="v-table" class="view" hidden>
+  <div class="row small">filter <input id="tfilter" placeholder="text in any column"> <span id="tcount" class="muted"></span>
+    <span class="clearall"><button id="clrall">clear all my labels</button>
+      <span id="clrask" hidden><b id="clrmsg"></b> <button id="clryes" class="danger">yes, clear</button> <button id="clrno">cancel</button></span>
+      <span id="clrres" class="muted"></span></span></div>
+  <table id="ltable" class="ltable"><thead></thead><tbody></tbody></table>
+</main>
+
+<main id="v-target" class="view" hidden>
+  <div class="tplots">
+    <div class="tplot"><div class="pbox"><canvas id="tp1" width="460" height="380"></canvas></div>
+      <div class="pcap small"><span class="presets" id="tp1pre"></span><br>x <select id="tp1x"></select> <label><input type="checkbox" id="tp1lx"> log</label><br>y <select id="tp1y"></select> <label><input type="checkbox" id="tp1ly"> log</label><div id="tp1info" class="muted"></div></div></div>
+    <div class="tplot"><div class="pbox"><canvas id="tp2" width="460" height="380"></canvas></div>
+      <div class="pcap small"><span class="presets" id="tp2pre"></span><br>x <select id="tp2x"></select> <label><input type="checkbox" id="tp2lx"> log</label><br>y <select id="tp2y"></select> <label><input type="checkbox" id="tp2ly"> log</label><div id="tp2info" class="muted"></div></div></div>
+  </div>
+  <div class="row small">stars passing the Classify filters: with class "any", those labelled disk or not yet labelled (ambient, contamination and non-detection left out); with one class chosen, every star of that class · filter <input id="gfilter" placeholder="text in any column"> <span id="gcount" class="muted"></span> <button id="gexport">export csv</button> <button id="gplot" title="standard plot_residual.py panels (4 x 4 per page) of the stars listed, in the order shown">panel plot</button> <span id="gplotmsg" class="small"></span></div>
+  <table id="gtable" class="ltable"><thead></thead><tbody></tbody></table>
+</main>
+
+<main id="v-agree" class="view" hidden>
+  <div id="agree"></div>
+</main>
+
+<div id="login" hidden><form class="mbox loginbox" id="loginform" autocomplete="on">
+  <b>Gaia DR4 residual images</b>
+  <label>annotator name <input id="lname" name="username" autocomplete="username" maxlength="40" required></label>
+  <label>password <input id="lpass" name="password" type="password" autocomplete="current-password" required></label>
+  <button type="submit">log in</button>
+  <span id="lerr" class="lerr"></span>
+  <span class="muted small">labels are saved under this name</span>
+</form></div>
+<div id="modal" hidden><div class="mbox"><div id="mimgwrap"><img id="mimg" alt=""><div id="mbar"></div></div><div id="mcap"></div></div></div>
+<div id="help" hidden><div class="mbox small">
+  <b>Keys</b><br>
+  ← / → or p / n: previous / next star<br>
+  1 disk · 2 ambient · 3 contamination (companion, leak from a nearby star) · 4 non-detection · 5 evolved · q: clear the current choices<br>
+  s: cycle SNR threshold · Esc: close / leave text box
+</div></div>
+
+<script src="static/magma.js?v=6db7e3d214"></script>
+<script src="static/app.js?v=805510bf86"></script>
+</body>
+</html>
